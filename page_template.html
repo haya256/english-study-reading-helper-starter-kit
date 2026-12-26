@@ -112,7 +112,8 @@ input[type=search]{font:inherit;color:var(--ink);background:var(--card);border:1
     <p class="small" id="nopost" hidden>1本読むと、ここに連続日数の画像ができます。</p>
     <div id="postbody">
       <img class="card" id="card" alt="">
-      <p><button class="go" id="savecard">画像を保存</button> <button class="plain" id="copycard">画像をコピー</button></p>
+      <p><button class="go" id="savecard">画像を保存</button></p>
+      <p class="small">コピーするときは、画像を右クリックして「画像をコピー」を選びます（スマホは、画像を長押し）。</p>
       <div class="pick">
         <div><label for="pword">載せる単語</label><input id="pword" lang="en" maxlength="30" autocomplete="off"></div>
         <div><label for="pmean">意味</label><input id="pmean" maxlength="30" autocomplete="off"></div>
@@ -421,10 +422,6 @@ if (!$("misslist").children.length) $("misslist").append(el("li", "small", "ま�
   const pick = () => { [$("pword").value, $("pmean").value] = picks.length ? picks[k++ % picks.length] : ["", ""]; draw(); };
   $("another").hidden = picks.length < 2; $("another").onclick = pick; $("pword").oninput = $("pmean").oninput = draw; pick();
   $("savecard").onclick = () => { const a = el("a"); a.href = $("card").src; a.download = "streak-" + streak + ".png"; document.body.append(a); a.click(); a.remove(); said("保存できないときは、画像を右クリック（スマホは長押し）してください"); };
-  $("copycard").onclick = async () => {
-    try { await navigator.clipboard.write([new ClipboardItem({"image/png": new Promise(ok => c.toBlob(ok))})]); said("画像をコピーしました"); }
-    catch { said("コピーできませんでした。画像を右クリック（スマホは長押し）してください"); }
-  };
   $("copypost").onclick = async () => said(await copyText($("posttext")) ? "文をコピーしました" : "コピーできませんでした。上の文を選んでコピーしてください");
 })();
 
