@@ -1,0 +1,434 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>読書ノート</title>
+<style>
+:root{
+  color-scheme:light dark;
+  --bg:#f4f6f4; --card:#fff; --ink:#1d2a26; --sub:#586660; --line:#d5ddd8;
+  --accent:#17695a; --on-accent:#fff; --mark:#ffe27a; --mark-ink:#2b2300; --warn:#9a4a12;
+  --en:Charter,"Bitstream Charter","Iowan Old Style",Georgia,serif;
+  --ja:"Hiragino Sans","Yu Gothic UI","Noto Sans JP",system-ui,sans-serif;
+}
+@media (prefers-color-scheme:dark){:root{
+  --bg:#141a18; --card:#1c2421; --ink:#e4ebe7; --sub:#9daba5; --line:#33403b;
+  --accent:#7cc9b6; --on-accent:#0d1f1a; --mark:#e9c44d; --mark-ink:#201a00; --warn:#eaa36f;
+}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.7 var(--ja)}
+.wrap{max-width:46rem;margin:0 auto;padding:16px 16px 48px}
+button{font:inherit;color:inherit;cursor:pointer}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+[hidden]{display:none!important}
+
+.status{display:flex;flex-wrap:wrap;gap:2px 20px;align-items:baseline;font-size:14px;color:var(--sub)}
+.status b{color:var(--ink);font-size:22px;font-variant-numeric:tabular-nums}
+.bar{height:6px;border-radius:3px;background:var(--line);margin:8px 0 16px;overflow:hidden}
+.bar i{display:block;height:100%;background:var(--accent)}
+
+nav{display:flex;border-bottom:1px solid var(--line);margin-bottom:20px;overflow-x:auto}
+nav button{background:none;border:0;border-bottom:3px solid transparent;padding:8px 14px;color:var(--sub);white-space:nowrap}
+nav button[aria-current=page]{color:var(--ink);border-color:var(--accent);font-weight:600}
+
+.head{display:flex;align-items:flex-start;justify-content:space-between;gap:12px}
+h1{font-size:18px;line-height:1.5;margin:0;text-wrap:balance}
+.state{font-size:13px;color:var(--sub);margin:2px 0 0}
+.step{display:flex;gap:6px;flex:none}
+.step button,.size button,.plain{background:var(--card);border:1px solid var(--line);border-radius:8px;min-width:40px;min-height:40px;padding:4px 10px}
+.step button:disabled{opacity:.4;cursor:default}
+.text{font-family:var(--en);font-size:var(--fs,22px);line-height:1.85;margin:20px 0 12px;max-width:36em;overflow-wrap:break-word}
+.text p{margin:0 0 1em}
+.w{border-radius:4px;padding:1px 0}
+.live .w{cursor:pointer}
+.live .w:hover{background:var(--line)}
+.w.on,.live .w.on:hover{background:var(--mark);color:var(--mark-ink);box-shadow:0 0 0 2px var(--mark)}
+.under{display:flex;justify-content:space-between;align-items:center;gap:12px;font-size:13px;color:var(--sub)}
+.size{display:flex;gap:6px;flex:none}
+.src{font-size:13px;color:var(--sub);overflow-wrap:anywhere;margin:12px 0 0}
+a{color:var(--accent)}
+
+.reply{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px;margin-top:24px}
+label{display:block;font-weight:600;font-size:14px}
+textarea{width:100%;font:inherit;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:10px;margin-top:4px;resize:vertical}
+#out{font-size:14px;margin-bottom:12px}
+#gist{margin-bottom:14px}
+.go{background:var(--accent);color:var(--on-accent);border:0;border-radius:8px;padding:10px 18px;font-weight:600;min-height:44px}
+.said{font-size:14px;color:var(--sub);margin-left:10px}
+
+ul{list-style:none;margin:0;padding:0}
+.rows li{border-bottom:1px solid var(--line);padding:12px 0}
+.rows button{background:none;border:0;padding:0;text-align:left;width:100%}
+.rows button:hover b{text-decoration:underline}
+.en{font-family:var(--en);font-size:18px}
+.pick{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:flex-end;margin-bottom:14px}
+.pick input{font:inherit;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:8px;padding:6px 10px;min-height:40px;width:14rem;max-width:100%;margin-top:4px}
+.card{display:block;width:100%;max-width:22rem;border-radius:12px}
+.small{font-size:13px;color:var(--sub)}
+.note{font-size:14px;margin-top:4px}
+.tag{font-size:12px;color:var(--warn);font-weight:600}
+.notes{border-top:1px solid var(--line);margin-top:20px;padding-top:12px}
+.notes h2,.sec{font-size:15px;margin:0 0 6px}
+.chips{display:flex;flex-wrap:wrap;gap:6px 14px;margin-top:14px}
+.chips span{font-family:var(--en);font-size:18px}
+.chips .part{text-decoration:underline wavy var(--warn) 1px;text-underline-offset:4px}
+input[type=search]{font:inherit;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:8px;padding:8px 12px;width:100%;max-width:20rem}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="status" id="status"></div>
+  <div class="bar" id="bar"><i></i></div>
+  <nav aria-label="表示の切り替え">
+    <button data-tab="read">読む</button><button data-tab="texts">英文</button><button data-tab="words">単語</button><button data-tab="misses">つまずき</button><button data-tab="post">投稿</button>
+  </nav>
+
+  <section id="read">
+    <div class="head">
+      <div><h1 id="title"></h1><p class="state" id="state"></p></div>
+      <div class="step"><button id="prev" aria-label="前の英文">←</button><button id="next" aria-label="次の英文">→</button></div>
+    </div>
+    <div class="text" id="text" lang="en"></div>
+    <div class="under"><span id="hint"></span><span class="size"><button id="minus" aria-label="文字を小さく">A−</button><button id="plus" aria-label="文字を大きく">A＋</button></span></div>
+    <p class="src" id="src"></p>
+    <div class="notes" id="notes" hidden><h2>この英文でつまずいた単語</h2><ul id="notelist"></ul></div>
+    <div class="reply" id="reply">
+      <label for="gist">要するに、何を言っている？</label>
+      <textarea id="gist" rows="3" placeholder="一言でも、感想でも"></textarea>
+      <label for="out">チャットに貼る文</label>
+      <textarea id="out" rows="4" readonly></textarea>
+      <button class="go" id="copy">コピーする</button><span class="said" id="said" role="status"></span>
+    </div>
+  </section>
+
+  <section id="texts" hidden><ul class="rows" id="textlist"></ul></section>
+  <section id="words" hidden>
+    <input type="search" id="q" aria-label="単語を探す" placeholder="単語を探す">
+    <p class="small" id="count"></p><div class="chips" id="chips" lang="en"></div>
+  </section>
+  <section id="misses" hidden><ul class="rows" id="misslist"></ul></section>
+  <section id="post" hidden>
+    <p class="small" id="nopost" hidden>1本読むと、ここに連続日数の画像ができます。</p>
+    <div id="postbody">
+      <img class="card" id="card" alt="">
+      <p><button class="go" id="savecard">画像を保存</button> <button class="plain" id="copycard">画像をコピー</button></p>
+      <div class="pick">
+        <div><label for="pword">載せる単語</label><input id="pword" lang="en" maxlength="30" autocomplete="off"></div>
+        <div><label for="pmean">意味</label><input id="pmean" maxlength="30" autocomplete="off"></div>
+        <button class="plain" id="another">別の単語</button>
+      </div>
+      <label for="posttext">一緒に貼る文</label>
+      <textarea id="posttext" rows="5"></textarea>
+      <p><button class="plain" id="copypost">文をコピー</button><span class="said" id="postsaid" role="status"></span></p>
+      <p class="small">載せるのは、数字と、単語1つとその意味だけです。読んだ英文は入りません。単語を消すと、数字だけになります。</p>
+    </div>
+  </section>
+</div>
+
+<script>
+const D = /*DATA*/null;
+const $ = id => document.getElementById(id);
+const el = (tag, cls, txt) => { const e = document.createElement(tag); if (cls) e.className = cls; if (txt != null) e.textContent = txt; return e; };
+const store = {
+  get(k, d){ try { return JSON.parse(localStorage.getItem("reader." + D.lang + "." + k)) ?? d; } catch { return d; } },
+  set(k, v){ try { localStorage.setItem("reader." + D.lang + "." + k, JSON.stringify(v)); } catch {} }
+};
+const num = n => Number.isInteger(n) ? n : n.toFixed(1);
+
+// 進み具合
+const streak = (() => {
+  const s = $("status");
+  const put = (b, t) => { const d = el("span"); d.append(el("b", "", b), " " + t); s.append(d); };
+  // 連続日数。開いた日で数え直す（companion.py の streak と同じ数え方）
+  const day = x => Math.round(Date.parse(x + "T00:00:00Z") / 864e5), days = new Set(D.days.map(day)), now = new Date();
+  const today = day([now.getFullYear(), String(now.getMonth() + 1).padStart(2, "0"), String(now.getDate()).padStart(2, "0")].join("-"));
+  let n = 0, rest = null;
+  for (let d = days.has(today) ? today : today - 1; days.size && d >= Math.min(...days); d--) {
+    if (days.has(d)) n++;
+    else if (rest !== null && rest - d < D.restEvery) break;
+    else rest = d;
+  }
+  if (n) put("🔥 " + n, days.has(today) ? "日連続" : "日連続（今日はこれから）");
+  const plain = (t, b) => { const d = el("span"); d.append(t + " ", el("b", "", b)); s.append(d); };
+  plain("語彙力", num(D.score));
+  s.append(el("span", "", "単語 " + num(D.single) + " ・ 組み合わせ " + num(D.phrases)));
+  // 今日増えた語数。ページを作った日のうちに開いたときだけ出す（翌日に開くと古い数字になるため）
+  if (D.gain && day(D.today) === today && D.gain.texts) plain("今日", (D.gain.words >= 0 ? "＋" : "−") + num(Math.abs(D.gain.words)));
+  put(D.read, "本読了"); s.append(el("span", "", "ランク " + D.rank));
+  if (D.goal) {
+    const diff = Math.round(D.goal.diff);
+    s.append(el("span", "", "単語は " + D.today + " の予定より " + (diff >= 0 ? "＋" + diff : "−" + -diff)));
+    if (D.goal.next) {
+      s.append(el("span", "", "次の節目 単語 " + D.goal.next[1] + "（" + D.goal.next[0] + "）"));
+      $("bar").firstElementChild.style.width = Math.min(100, D.single / D.goal.next[1] * 100) + "%";
+    } else $("bar").hidden = true;
+  } else $("bar").hidden = true;
+  return n;
+})();
+
+// タブ
+function tab(name){
+  for (const b of document.querySelectorAll("nav button")) {
+    const on = b.dataset.tab === name;
+    on ? b.setAttribute("aria-current", "page") : b.removeAttribute("aria-current");
+    $(b.dataset.tab).hidden = !on;
+  }
+}
+document.querySelectorAll("nav button").forEach(b => b.onclick = () => tab(b.dataset.tab));
+
+// 読む
+let at = D.texts.findLastIndex(t => !t.read);
+if (at < 0) at = D.texts.length - 1;
+let draft = {on: [], gist: ""}, words = [];
+
+function show(i){
+  at = i;
+  const t = D.texts[i];
+  if (!t) { $("title").textContent = "まだ英文がありません"; $("reply").hidden = true; return; }
+  draft = store.get("draft." + t.id, {on: [], gist: ""});
+  $("title").textContent = "#" + t.id + "　" + t.title;
+  $("state").textContent = t.read ? "読了 " + t.read : "未読";
+  $("prev").disabled = i === 0; $("next").disabled = i === D.texts.length - 1;
+  const box = $("text"); box.replaceChildren(); box.classList.toggle("live", !t.read); words = [];
+  const missed = new Set(t.marks.map(m => m.form));
+  for (const para of t.text.split(/\n\s*\n/)) {
+    const p = el("p"); let pos = 0;
+    for (const m of para.matchAll(/\p{L}+(?:['’]\p{L}+)*/gu)) {
+      p.append(para.slice(pos, m.index)); pos = m.index + m[0].length;
+      const w = el("span", "w", m[0]), n = words.length;
+      words.push({text: m[0], before: para.slice(0, m.index), after: para.slice(pos)});
+      if (t.read) { if (missed.has(m[0].toLowerCase().replace("’", "'"))) w.classList.add("on"); }
+      else {
+        w.tabIndex = 0; w.setAttribute("role", "button");
+        const paint = () => { const on = draft.on.includes(n); w.classList.toggle("on", on); w.setAttribute("aria-pressed", on); };
+        const flip = () => { draft.on = draft.on.includes(n) ? draft.on.filter(x => x !== n) : [...draft.on, n].sort((a, b) => a - b); paint(); compose(); };
+        w.onclick = flip;
+        w.onkeydown = e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); flip(); } };
+        paint();
+      }
+      p.append(w);
+    }
+    p.append(para.slice(pos)); box.append(p);
+  }
+  // つまずいた単語の組み合わせ（so that など）に印を付ける。「〜」は間に入る 1〜4 語
+  const spans = [...box.querySelectorAll(".w")], low = spans.map(s => s.textContent.toLowerCase().replace("’", "'"));
+  const find = (parts, i, k) => k === parts.length ? [] : parts[k] === "〜"
+    ? [1, 2, 3, 4].map(n => find(parts, i + n, k + 1)).find(Boolean)
+    : low[i] === parts[k] ? (r => r && [i, ...r])(find(parts, i + 1, k + 1)) : undefined;
+  if (t.read) for (const f of missed) if (f.includes(" ")) {
+    const hit = low.map((_, i) => find(f.split(" "), i, 0)).find(Boolean);
+    if (hit) hit.forEach(i => spans[i].classList.add("on"));
+  }
+  $("hint").textContent = t.read ? "" : "あやふやな単語をクリックして印を付ける";
+  const src = $("src"); src.replaceChildren("出典: ");
+  t.source.split(/(https?:\/\/\S+)/).forEach(s => {
+    if (/^https?:/.test(s)) { const a = el("a", "", s); a.href = s; a.target = "_blank"; a.rel = "noreferrer"; src.append(a); } else src.append(s);
+  });
+  $("reply").hidden = !!t.read;
+  $("notes").hidden = !t.marks.length;
+  $("notelist").replaceChildren(...t.marks.map(m => { const li = el("li", "note"); const b = el("span", "en", m.form); b.lang = "en"; li.append(b, "　" + m.note); return li; }));
+  $("gist").value = draft.gist; $("said").textContent = "";
+  if (!t.read) compose();
+}
+
+function compose(){
+  const t = D.texts[at], count = {};
+  words.forEach(w => { const k = w.text.toLowerCase(); count[k] = (count[k] || 0) + 1; });
+  // 同じ語が何度も出るときは、どれのことか分かるように前後の語を添える
+  const name = n => {
+    const w = words[n];
+    if (count[w.text.toLowerCase()] < 2) return w.text;
+    const b = w.before.trim().split(/\s+/).slice(-2).join(" "), a = w.after.trim().split(/\s+/).slice(0, 2).join(" ");
+    return w.text + "（" + [b, "[" + w.text + "]", a].filter(Boolean).join(" ") + "）";
+  };
+  draft.gist = $("gist").value;
+  store.set("draft." + t.id, draft);
+  $("out").value = "#" + t.id + "\nあやふやな単語: " + (draft.on.length ? draft.on.map(name).join(", ") : "なし") + "\n要するに: " + draft.gist.trim();
+  $("said").textContent = "";
+}
+$("gist").oninput = compose;
+$("prev").onclick = () => show(at - 1);
+$("next").onclick = () => show(at + 1);
+async function copyText(box){
+  try { await navigator.clipboard.writeText(box.value); return true; }
+  catch { box.focus(); box.select(); try { return document.execCommand("copy"); } catch { return false; } }
+}
+$("copy").onclick = async () => {
+  const ok = await copyText($("out"));
+  $("said").textContent = ok ? "コピーしました。チャットに貼ってください" : "コピーできませんでした。上の文を選んで Ctrl+C でコピーしてください";
+};
+let fs = store.get("size", 22);
+const size = d => { fs = Math.max(16, Math.min(34, fs + d)); $("text").style.setProperty("--fs", fs + "px"); store.set("size", fs); };
+$("minus").onclick = () => size(-2); $("plus").onclick = () => size(2); size(0);
+
+// 一覧
+$("textlist").append(...D.texts.map((t, i) => ({t, i})).reverse().map(({t, i}) => {
+  const li = el("li"), b = el("button"), e = el("div", "en", t.text.length > 90 ? t.text.slice(0, 90) + "…" : t.text); e.lang = "en";
+  b.append(el("b", "", "#" + t.id + "　" + t.title), el("div", "small", t.read ? "読了 " + t.read : "未読"), e);
+  b.onclick = () => { show(i); tab("read"); scrollTo(0, 0); };
+  li.append(b); return li;
+}));
+const drawWords = () => {
+  const q = $("q").value.trim().toLowerCase(), hit = D.words.filter(w => w.forms.concat(w.lemma).some(f => f.includes(q)));
+  const multi = hit.filter(w => w.lemma.includes(" ")).length;
+  $("count").textContent = "出会った単語 " + (hit.length - multi) + " ・ 組み合わせ " + multi + (hit.some(w => w.status !== "OK") ? "（波線は、まだ知らない意味や形があるもの）" : "");
+  $("chips").replaceChildren(...hit.map(w => { const s = el("span", w.status === "OK" ? "" : "part", w.lemma); s.title = w.forms.join(" / ") + "　" + w.texts.map(n => "#" + n).join(" "); return s; }));
+};
+$("q").oninput = drawWords; drawWords();
+$("misslist").append(...D.words.filter(w => w.misses.length).map(w => {
+  const li = el("li"), h = el("div"), e = el("span", "en", w.lemma); e.lang = "en";
+  h.append(e, "　", el("span", w.status === "OK" ? "small" : "tag", w.status === "OK" ? "今は読める" : w.status), el("span", "small", "　つまずき " + w.misses.length + " 回・その後に読めた英文 " + w.ok_since + " 本"));
+  li.append(h, ...w.misses.map(m => el("div", "note", m.date + "　#" + m.text + "　" + m.note))); return li;
+}));
+if (!$("misslist").children.length) $("misslist").append(el("li", "small", "まだありません"));
+
+// SNS に貼る画像と文。公開するものなので、数字と、単語1つとその意味だけを載せる
+(() => {
+  $("nopost").hidden = streak > 0; $("postbody").hidden = !streak;
+  if (!streak) return;
+  // 意味は、つまずきのメモの最初の一区切りだけを使う。英字が入るものは英文の引用かもしれないので使わない
+  const meaning = note => { const m = note.split("。")[0].replace(/（[^）]*）/g, "").trim(); return m && m.length <= 24 && !/[A-Za-z]/.test(m) ? m : ""; };
+  const seen = new Set(), picks = D.words.flatMap(w => w.misses).sort((a, b) => b.date.localeCompare(a.date) || b.text - a.text)
+    .map(m => [m.form, meaning(m.note)]).filter(([w, m]) => m && !seen.has(w) && seen.add(w));
+  const c = el("canvas"), g = c.getContext("2d"), score = Math.floor(D.score), said = t => { $("postsaid").textContent = t; };
+  c.width = c.height = 1080;
+  const put = (txt, px, y, color) => { g.fillStyle = color; g.font = "700 " + px + "px 'Hiragino Sans','Yu Gothic UI','Noto Sans JP','Noto Sans CJK JP',sans-serif"; g.fillText(txt, 540, y, 860); };
+  const shape = (color, d) => { g.fillStyle = color; g.fill(new Path2D(d)); };
+  // 語彙力100ごとの節目を今日越えたら、お祝いの画像にする（ページを作った日のうちに開いたときだけ）
+  const now = new Date(), iso = [now.getFullYear(), String(now.getMonth() + 1).padStart(2, "0"), String(now.getDate()).padStart(2, "0")].join("-");
+  const fresh = D.gain && D.today === iso, mark = Math.floor(D.score / 100) * 100;
+  const party = fresh && mark > 0 && Math.floor((D.score - D.gain.words) / 100) * 100 < mark;
+  const holiday = iso.endsWith("-12-25");  // クリスマスの日だけ、ハッピーホリデー版にする
+  const FONT = "'Hiragino Sans','Yu Gothic UI','Noto Sans JP','Noto Sans CJK JP','Apple Color Emoji','Segoe UI Emoji','Noto Color Emoji',sans-serif";
+  function drawParty(word, mean){
+    let seed = mark;  // 紙吹雪の並びを毎回同じにする
+    const rnd = () => (seed = (seed * 9301 + 49297) % 233280) / 233280;
+    const neon = ["#ff2bd6", "#00f0ff", "#fff200", "#39ff14", "#ff7a00", "#b14dff", "#ff3860"];
+    const bg = g.createRadialGradient(540, 470, 40, 540, 470, 820); bg.addColorStop(0, "#ff4fd8"); bg.addColorStop(.45, "#7a1fff"); bg.addColorStop(1, "#14002e");
+    g.fillStyle = bg; g.fillRect(0, 0, 1080, 1080);
+    // 中心から広がる光線
+    g.save(); g.translate(540, 470);
+    for (let i = 0; i < 36; i++) { g.rotate(Math.PI / 18); g.fillStyle = i % 2 ? "rgba(255,255,255,.10)" : "rgba(255,242,0,.13)"; g.beginPath(); g.moveTo(0, 0); g.lineTo(1100, -60); g.lineTo(1100, 60); g.fill(); }
+    g.restore();
+    // 紙吹雪
+    for (let i = 0; i < 170; i++) {
+      g.save(); g.translate(rnd() * 1080, rnd() * 1080); g.rotate(rnd() * Math.PI); g.fillStyle = neon[i % neon.length];
+      if (i % 3) g.fillRect(-9, -4, 18 + rnd() * 14, 8); else { g.beginPath(); g.arc(0, 0, 5 + rnd() * 6, 0, 7); g.fill(); }
+      g.restore();
+    }
+    // きらきら
+    for (let i = 0; i < 14; i++) {
+      const x = 60 + rnd() * 960, y = 40 + rnd() * 1000, r = 14 + rnd() * 22;
+      g.fillStyle = "#fff"; g.beginPath(); g.moveTo(x, y - r); g.quadraticCurveTo(x, y, x + r, y); g.quadraticCurveTo(x, y, x, y + r); g.quadraticCurveTo(x, y, x - r, y); g.quadraticCurveTo(x, y, x, y - r); g.fill();
+    }
+    g.textAlign = "center"; g.lineJoin = "round";
+    const loud = (txt, px, y, fill, stroke, w) => {
+      g.font = "900 " + px + "px " + FONT; g.shadowColor = "#ff2bd6"; g.shadowBlur = 40;
+      g.lineWidth = w; g.strokeStyle = stroke; g.strokeText(txt, 540, y, 980); g.shadowBlur = 0;
+      g.fillStyle = fill; g.fillText(txt, 540, y, 980);
+    };
+    loud("🎉 語彙力 🎉", 86, word ? 150 : 210, "#fff200", "#2a0055", 16);
+    const gold = g.createLinearGradient(0, -250, 0, 10); gold.addColorStop(0, "#fffbd0"); gold.addColorStop(.5, "#ffd000"); gold.addColorStop(1, "#ff6a00");
+    g.save(); g.translate(540, word ? 470 : 560); g.rotate(-0.05); g.translate(-540, 0);
+    loud(mark, 330, 0, gold, "#2a0055", 30);
+    g.restore();
+    loud("突破！！", 120, word ? 620 : 730, "#00f0ff", "#2a0055", 22);
+    g.font = "800 44px " + FONT; g.fillStyle = "#fff"; g.fillText("🔥 " + streak + "日連続 🔥", 540, word ? 700 : 830, 900);
+    if (word) {
+      g.fillStyle = "rgba(20,0,46,.62)"; g.beginPath(); g.roundRect(90, 735, 900, 225, 28); g.fill();
+      g.strokeStyle = "#fff200"; g.lineWidth = 5; g.stroke();
+      g.font = "700 30px " + FONT; g.fillStyle = "#ffd6f5"; g.fillText("学んだ語彙", 540, 785, 860);
+      g.font = "900 80px " + FONT; g.fillStyle = "#fff200"; g.fillText(word, 540, mean ? 868 : 890, 860);
+      if (mean) { g.font = "700 42px " + FONT; g.fillStyle = "#fff"; g.fillText(mean, 540, 930, 860); }
+    }
+    g.font = "700 34px " + FONT; g.fillStyle = "#ffd6f5"; g.fillText(D.langName + "リーディング ・ " + D.read + "本 ・ 語彙力 " + score, 540, 1030, 860);
+  }
+  function drawHoliday(word, mean){
+    let seed = 1225;  // 雪の並びを毎回同じにする
+    const rnd = () => (seed = (seed * 9301 + 49297) % 233280) / 233280;
+    const dy = word ? 0 : 90, bulbs = ["#ff4b4b", "#ffd23f", "#4be08a", "#5ab8ff", "#ff8ad8"];
+    const bg = g.createLinearGradient(0, 0, 0, 1080); bg.addColorStop(0, "#081a3a"); bg.addColorStop(.6, "#14456b"); bg.addColorStop(1, "#2b7a78");
+    g.fillStyle = bg; g.fillRect(0, 0, 1080, 1080);
+    // 両わきのツリー
+    const tree = (x, y, k) => {
+      g.save(); g.translate(x, y); g.scale(k, k);
+      g.fillStyle = "#6b4226"; g.fillRect(-18, 0, 36, 170);
+      [[0, 150, 170], [-95, 122, 150], [-180, 90, 130]].forEach(([b, w, h], n) => {
+        g.fillStyle = ["#0f6b3c", "#128048", "#179655"][n]; g.beginPath(); g.moveTo(0, b - h); g.lineTo(w, b); g.lineTo(-w, b); g.fill();
+        for (let i = 0; i < 5; i++) { g.fillStyle = bulbs[(i + n) % 5]; g.beginPath(); g.arc((i - 2) * w * .38, b - 14, 9, 0, 7); g.fill(); }
+      });
+      g.fillStyle = "#ffe45c"; g.beginPath();
+      for (let i = 0; i < 10; i++) { const r = i % 2 ? 15 : 36, a = -Math.PI / 2 + i * Math.PI / 5; g.lineTo(Math.cos(a) * r, -312 + Math.sin(a) * r); }
+      g.fill(); g.restore();
+    };
+    tree(120, 700, 1.05); tree(960, 700, 1.05);
+    // 雪の積もった地面
+    g.fillStyle = "#dcebf7"; g.beginPath(); g.moveTo(0, 860); g.quadraticCurveTo(270, 770, 560, 850); g.quadraticCurveTo(830, 920, 1080, 810); g.lineTo(1080, 1080); g.lineTo(0, 1080); g.fill();
+    // 雪
+    for (let i = 0; i < 150; i++) { g.fillStyle = "rgba(255,255,255," + (.35 + rnd() * .6) + ")"; g.beginPath(); g.arc(rnd() * 1080, rnd() * 1080, 2 + rnd() * 6, 0, 7); g.fill(); }
+    // 上の電飾
+    g.strokeStyle = "#0b2d1c"; g.lineWidth = 6; g.beginPath(); g.moveTo(0, 20);
+    for (let i = 0; i < 4; i++) g.quadraticCurveTo(i * 270 + 135, 95, (i + 1) * 270, 20);
+    g.stroke();
+    for (let i = 0; i < 16; i++) { const t = (i % 4 + .5) / 4, x = (Math.floor(i / 4) + t) * 270, y = 20 + 150 * t * (1 - t); g.fillStyle = g.shadowColor = bulbs[i % 5]; g.shadowBlur = 30; g.beginPath(); g.ellipse(x, y + 16, 12, 17, 0, 0, 7); g.fill(); }
+    g.shadowBlur = 0; g.textAlign = "center"; g.lineJoin = "round";
+    const line = (txt, font, y, fill, w) => { g.font = font; g.lineWidth = w; g.strokeStyle = "#081a3a"; g.strokeText(txt, 540, y, 1000); g.fillStyle = fill; g.fillText(txt, 540, y, 1000); };
+    line("Happy Holidays!", "italic 700 118px Georgia,'Times New Roman','DejaVu Serif',serif", 215 + dy / 2, "#fff3c4", 16);
+    if (party) {
+      line("語彙力", "900 60px " + FONT, 310 + dy, "#fff", 14);
+      line(mark, "900 250px " + FONT, 525 + dy, "#ffd23f", 26);
+      line("突破！！", "900 84px " + FONT, 620 + dy, "#ff6b6b", 18);
+      line("🔥 " + streak + "日連続 🔥", "800 44px " + FONT, 695 + dy, "#fff", 12);
+    } else {
+      line(streak, "900 260px " + FONT, 510 + dy, "#ffd23f", 26);
+      line("🔥 日連続 🔥", "900 76px " + FONT, 630 + dy, "#fff", 16);
+    }
+    if (word) {
+      g.fillStyle = "#96182c"; g.beginPath(); g.roundRect(90, 735, 900, 225, 28); g.fill();
+      g.strokeStyle = "#fff3c4"; g.lineWidth = 5; g.stroke();
+      g.font = "700 30px " + FONT; g.fillStyle = "#ffe1d6"; g.fillText("🎁 学んだ語彙 🎁", 540, 785, 860);
+      g.font = "900 80px " + FONT; g.fillStyle = "#fff3c4"; g.fillText(word, 540, mean ? 868 : 890, 860);
+      if (mean) { g.font = "700 42px " + FONT; g.fillStyle = "#fff"; g.fillText(mean, 540, 930, 860); }
+    }
+    g.font = "700 34px " + FONT; g.fillStyle = "#0f3a4f"; g.fillText(D.langName + "リーディング ・ " + D.read + "本 ・ 語彙力 " + score, 540, 1030, 860);
+  }
+  function draw(){
+    const word = $("pword").value.trim(), mean = $("pmean").value.trim(), dy = word ? 0 : 110;
+    if (holiday) { drawHoliday(word, mean); finish(word, mean); return; }
+    if (party) { drawParty(word, mean); finish(word, mean); return; }
+    const bg = g.createLinearGradient(0, 0, 0, 1080); bg.addColorStop(0, "#1f7a69"); bg.addColorStop(1, "#0f3f37");
+    g.fillStyle = bg; g.fillRect(0, 0, 1080, 1080); g.textAlign = "center";
+    g.save(); g.translate(540 * 0.28, dy - 20); g.scale(0.72, 0.72);
+    shape("#ff9a3c", "M540 120C575 215 690 265 690 395C690 485 625 540 540 540C455 540 390 485 390 395C390 325 430 290 450 235C475 260 490 280 495 305C530 255 545 190 540 120Z");
+    shape("#ffe27a", "M545 335C560 380 610 405 610 455C610 505 580 540 540 540C500 540 470 505 470 460C470 410 530 395 545 335Z");
+    g.restore();
+    put(streak, 220, 555 + dy, "#fff"); put("日連続", 62, 645 + dy, "#fff");
+    if (word) {
+      g.fillStyle = "rgba(255,255,255,.13)"; g.beginPath(); g.roundRect(90, 695, 900, 245, 28); g.fill();
+      put("学んだ語彙", 30, 747, "#cfe9e2"); put(word, 84, mean ? 835 : 865, "#ffe27a"); if (mean) put(mean, 44, 905, "#fff");
+    }
+    put(D.langName + "リーディング ・ " + D.read + "本 ・ 語彙力 " + score, 36, 1015, "#cfe9e2");
+    finish(word, mean);
+  }
+  function finish(word, mean){
+    $("card").src = c.toDataURL("image/png"); $("card").alt = (holiday ? "ハッピーホリデー版。" : "") + (party ? "語彙力 " + mark + "突破のお祝いの画像" : streak + "日連続の画像");
+    $("posttext").value = (holiday ? "🎄 Happy Holidays! 🎄\n" : "") + (party ? "🎉🎉🎉 語彙力 " + mark + " 突破！！ 🎉🎉🎉\n" : "") + "🔥 " + D.langName + "リーディング " + streak + "日連続！\n読んだ英文 " + D.read + "本 / 語彙力 " + score + "\n"
+      + (word ? "学んだ語彙: " + word + (mean ? " … " + mean : "") + "\n" : "") + "#" + D.langName + "学習";
+    said("");
+  }
+  let k = 0;
+  const pick = () => { [$("pword").value, $("pmean").value] = picks.length ? picks[k++ % picks.length] : ["", ""]; draw(); };
+  $("another").hidden = picks.length < 2; $("another").onclick = pick; $("pword").oninput = $("pmean").oninput = draw; pick();
+  $("savecard").onclick = () => { const a = el("a"); a.href = $("card").src; a.download = "streak-" + streak + ".png"; document.body.append(a); a.click(); a.remove(); said("保存できないときは、画像を右クリック（スマホは長押し）してください"); };
+  $("copycard").onclick = async () => {
+    try { await navigator.clipboard.write([new ClipboardItem({"image/png": new Promise(ok => c.toBlob(ok))})]); said("画像をコピーしました"); }
+    catch { said("コピーできませんでした。画像を右クリック（スマホは長押し）してください"); }
+  };
+  $("copypost").onclick = async () => said(await copyText($("posttext")) ? "文をコピーしました" : "コピーできませんでした。上の文を選んでコピーしてください");
+})();
+
+tab(location.hash === "#post" ? "post" : "read"); show(at);
+</script>
+</body>
+</html>

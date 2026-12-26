@@ -1,0 +1,36 @@
+{
+  "name": "英語",
+  "contractions": {
+    "can't": "can not", "cannot": "can not", "won't": "will not", "shan't": "shall not",
+    "let's": "let us", "it's": "it is", "he's": "he is", "she's": "she is", "that's": "that is",
+    "there's": "there is", "here's": "here is", "what's": "what is", "who's": "who is",
+    "where's": "where is", "how's": "how is"
+  },
+  "suffixes": {"n't": " not", "'re": " are", "'m": " am", "'ve": " have", "'ll": " will", "'d": " would", "'s": "", "'": ""},
+  "irregular": {
+    "be": "am is are was were been being", "have": "has had having", "do": "does did done doing",
+    "go": "goes went gone going", "say": "said", "make": "made making", "get": "got gotten getting",
+    "know": "knew known", "take": "took taken taking", "see": "saw seen", "come": "came coming",
+    "think": "thought", "give": "gave given giving", "find": "found", "tell": "told", "become": "became becoming",
+    "leave": "left leaving", "feel": "felt", "bring": "brought", "begin": "began begun beginning", "keep": "kept",
+    "hold": "held", "write": "wrote written writing", "stand": "stood", "hear": "heard", "mean": "meant",
+    "meet": "met", "run": "ran running", "pay": "paid", "sit": "sat sitting", "speak": "spoke spoken",
+    "lead": "led", "grow": "grew grown", "lose": "lost losing", "fall": "fell fallen", "send": "sent",
+    "build": "built", "understand": "understood", "draw": "drew drawn", "break": "broke broken",
+    "spend": "spent", "drive": "drove driven driving", "buy": "bought", "wear": "wore worn",
+    "choose": "chose chosen choosing", "eat": "ate eaten", "drink": "drank drunk", "sleep": "slept",
+    "teach": "taught", "catch": "caught", "fly": "flew flown flies", "sing": "sang sung", "swim": "swam swum swimming",
+    "win": "won winning", "forget": "forgot forgotten forgetting", "sell": "sold", "fight": "fought", "throw": "threw thrown",
+    "man": "men", "woman": "women", "child": "children", "person": "people", "foot": "feet", "tooth": "teeth",
+    "mouse": "mice", "life": "lives", "wife": "wives", "knife": "knives", "leaf": "leaves",
+    "good": "better best", "bad": "worse worst", "a": "an"
+  },
+  "not_inflected": ["news", "evening", "morning", "during", "this", "his", "its", "hers", "ours", "yours", "theirs", "always", "perhaps"],
+  "ranks": [
+    {"min": 0, "name": "入門", "toeic": "測定には早い"},
+    {"min": 500, "name": "初級", "toeic": "300前後"},
+    {"min": 2000, "name": "初中級", "toeic": "400〜500台"},
+    {"min": 4000, "name": "中級", "toeic": "600〜700台"},
+    {"min": 8000, "name": "上級", "toeic": "800〜900台"}
+  ]
+}
