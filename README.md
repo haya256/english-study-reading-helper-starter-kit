@@ -22,13 +22,17 @@
 
 ## 始め方
 
-```bash
-git clone https://github.com/haya256/english-study-reading-helper-starter-kit.git
-```
+1. GitHub の[このリポジトリのページ](https://github.com/haya256/english-study-reading-helper-starter-kit)で、緑色の「**Use this template**」→「**Create a new repository**」を選びます
+2. 好きな名前を付け、公開範囲は**必ず「Private」を選んで**作ります。学習を続けると読んだ英文がたまっていくので、自分だけが見られる場所にしておくためです
+3. できた自分用のリポジトリを手元に clone して、Claude Code を起動します（`あなたのユーザー名` と `付けた名前` は置き換えてください）
 
-```bash
-cd english-study-reading-helper-starter-kit && claude
-```
+   ```bash
+   git clone https://github.com/あなたのユーザー名/付けた名前.git
+   ```
+
+   ```bash
+   cd 付けた名前 && claude
+   ```
 
 起動したら「**始めたい**」と話しかけてください。読みたいものや目標を聞いてから、最初の英文を出します。読みたい記事の URL や、英文そのものを貼っても始められます。
 
@@ -57,8 +61,8 @@ cd english-study-reading-helper-starter-kit && claude
 
 複数の端末で使うために記録も git に入れたいときは、次の順で行ってください。
 
-1. **非公開の**リポジトリを自分で作り、このキットの中身を入れる（GitHub の Fork は公開になるので使わない）
-2. 非公開になっていることを確かめてから、`.gitignore` の `data/` の行を `data/*/page.html` に書き換える
+1. 「[始め方](#始め方)」の手順で作った自分用のリポジトリが、**Private（非公開）** になっていることを確かめる（GitHub のページで、リポジトリ名の横に「Private」と出ます）。Fork は公開になるので使わない
+2. `.gitignore` の `data/` の行を `data/*/page.html` に書き換える
 3. そのリポジトリは、あとから公開に切り替えない（履歴に英文が残るため）
 
 著作権のある記事を題材にするときは、個人の学習の範囲で使ってください。
