@@ -46,6 +46,15 @@ h1{font-size:18px;line-height:1.5;margin:0;text-wrap:balance}
 .w.on,.live .w.on:hover{background:var(--mark);color:var(--mark-ink);box-shadow:0 0 0 2px var(--mark)}
 .under{display:flex;justify-content:space-between;align-items:center;gap:12px;font-size:13px;color:var(--sub)}
 .size{display:flex;gap:6px;flex:none}
+.w.now{text-decoration:underline 2px var(--accent);text-underline-offset:5px}
+.series{display:flex;align-items:center;gap:8px;font-weight:400;margin:-4px 0 16px}
+.series select{min-width:0;flex:0 1 auto}
+.speak{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:14px}
+.speak select,.series select{font:inherit;font-size:14px;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:8px;min-height:40px;padding:4px 8px;max-width:100%}
+.speak #voice{width:13rem}
+.speak label{display:flex;align-items:center;gap:8px;font-weight:400;min-height:40px}
+.speak input{width:8rem;accent-color:var(--accent)}
+.speak output{min-width:3em;font-variant-numeric:tabular-nums}
 .src{font-size:13px;color:var(--sub);overflow-wrap:anywhere;margin:12px 0 0}
 a{color:var(--accent)}
 
@@ -84,6 +93,8 @@ input[type=search]{font:inherit;color:var(--ink);background:var(--card);border:1
     <button data-tab="read">読む</button><button data-tab="texts">英文</button><button data-tab="words">単語</button><button data-tab="misses">つまずき</button><button data-tab="post">投稿</button>
   </nav>
 
+  <label class="series" id="seriesbox">シリーズ <select id="series"></select></label>
+
   <section id="read">
     <div class="head">
       <div><h1 id="title"></h1><p class="state" id="state"></p></div>
@@ -91,6 +102,15 @@ input[type=search]{font:inherit;color:var(--ink);background:var(--card);border:1
     </div>
     <div class="text" id="text" lang="en"></div>
     <div class="under"><span id="hint"></span><span class="size"><button id="minus" aria-label="文字を小さく">A−</button><button id="plus" aria-label="文字を大きく">A＋</button></span></div>
+    <div class="speak">
+      <button class="plain" id="play">▶ 読み上げ</button><button class="plain" id="playall">▶▶ 連続再生</button>
+      <select id="rate" aria-label="読み上げの速さ"><option value="0.3">0.3倍</option><option value="0.4">0.4倍</option><option value="0.5">0.5倍</option><option value="0.6">0.6倍</option><option value="0.7">0.7倍</option><option value="0.8">0.8倍</option><option value="0.9">0.9倍</option><option value="1">1倍（ふつう）</option><option value="1.2">1.2倍</option></select>
+      <select id="gap" aria-label="文と文の間"><option value="0">間 0秒</option><option value="1">間 1秒</option><option value="2">間 2秒</option><option value="3">間 3秒</option><option value="4">間 4秒</option><option value="5">間 5秒</option><option value="7">間 7秒</option><option value="10">間 10秒</option></select>
+      <select id="bell" aria-label="英文と英文の間に鳴らす音"><option value="on">音 あり</option><option value="">音 なし</option></select>
+      <select id="voice" aria-label="読み上げの声"></select>
+      <label>音量 <input type="range" id="vol" min="0" max="100" step="5"><output id="volnow" for="vol"></output></label>
+    </div>
+    <p class="small" id="speaksaid" role="status"></p>
     <p class="src" id="src"></p>
     <div class="notes" id="notes" hidden><h2>この英文でつまずいた単語</h2><ul id="notelist"></ul></div>
     <div class="reply" id="reply">
@@ -168,6 +188,12 @@ const streak = (() => {
   return n;
 })();
 
+// シリーズ。題名の「シリーズ名 (番号)」から読み取る。番号の無い英文は、まとめて1つにする
+const seriesOf = t => (t.title.match(/^(.+?)\s*[(（]\d+[)）]/) || [])[1] || "シリーズなし";
+const seriesAll = [...new Set(D.texts.map(seriesOf).reverse())];  // 新しい順
+let pool = D.texts.map((_, i) => i);  // いま選んでいる英文の番号。← → と連続再生は、この中だけを動く
+const after = () => pool[(pool.indexOf(at) + 1) % pool.length];  // 最後の英文の次は、最初に戻る
+
 // タブ
 function tab(name){
   for (const b of document.querySelectorAll("nav button")) {
@@ -175,6 +201,7 @@ function tab(name){
     on ? b.setAttribute("aria-current", "page") : b.removeAttribute("aria-current");
     $(b.dataset.tab).hidden = !on;
   }
+  $("seriesbox").hidden = seriesAll.length < 2 || !["read", "texts"].includes(name);
 }
 document.querySelectorAll("nav button").forEach(b => b.onclick = () => tab(b.dataset.tab));
 
@@ -190,7 +217,7 @@ function show(i){
   draft = store.get("draft." + t.id, {on: [], gist: ""});
   $("title").textContent = "#" + t.id + "　" + t.title;
   $("state").textContent = t.read ? "読了 " + t.read : "未読";
-  $("prev").disabled = i === 0; $("next").disabled = i === D.texts.length - 1;
+  $("prev").disabled = i === pool[0]; $("next").disabled = pool.length < 2;
   const box = $("text"); box.replaceChildren(); box.classList.toggle("live", !t.read); words = [];
   const missed = new Set(t.marks.map(m => m.form));
   for (const para of t.text.split(/\n\s*\n/)) {
@@ -249,8 +276,10 @@ function compose(){
   $("said").textContent = "";
 }
 $("gist").oninput = compose;
-$("prev").onclick = () => show(at - 1);
-$("next").onclick = () => show(at + 1);
+// 英文を選び直す。連続再生中なら、選んだ英文から続ける
+const go = i => { const all = talk.mode === "all"; hush(); show(i); if (all) start("all"); };
+$("prev").onclick = () => go(pool[pool.indexOf(at) - 1]);
+$("next").onclick = () => go(after());
 async function copyText(box){
   try { await navigator.clipboard.writeText(box.value); return true; }
   catch { box.focus(); box.select(); try { return document.execCommand("copy"); } catch { return false; } }
@@ -263,13 +292,119 @@ let fs = store.get("size", 22);
 const size = d => { fs = Math.max(16, Math.min(34, fs + d)); $("text").style.setProperty("--fs", fs + "px"); store.set("size", fs); };
 $("minus").onclick = () => size(-2); $("plus").onclick = () => size(2); size(0);
 
+// 読み上げ。ブラウザの機能を使い、1文ずつ読んで、読んでいる文に線を引く
+const speech = window.speechSynthesis, talk = {mode: "", run: 0, k: 0, left: 0, parts: [], u: null};
+const LESSON_GAP = 3;  // 次の英文に移るときは、文と文の間より、この秒数だけ長くあける
+const speakSaid = t => { $("speaksaid").textContent = t; };
+// 英文と英文の間に鳴らす「ポーン」。音のファイルは使わず、その場で作る
+let audio = null;
+const loud = () => $("vol").value / 100;  // 音量は、声と「ポーン」の両方に効く
+function bell(){
+  if (!audio) return;
+  const t = audio.currentTime, long = 1.8;
+  for (const [hz, vol] of [[440, .1], [880, .02]]) {
+    const o = audio.createOscillator(), v = audio.createGain();
+    o.frequency.value = hz; v.gain.setValueAtTime(0.0001, t); v.gain.exponentialRampToValueAtTime(Math.max(0.0001, vol * loud()), t + .015); v.gain.exponentialRampToValueAtTime(0.0001, t + long);
+    o.connect(v).connect(audio.destination); o.start(t); o.stop(t + long);
+  }
+}
+const voices = () => speech ? speech.getVoices().filter(v => v.lang.toLowerCase().split(/[-_]/)[0] === D.lang) : [];
+const voiceNow = () => voices().find(v => v.voiceURI === $("voice").value);
+function drawVoices(){
+  // 通信する声は、英文を声の提供元へ送る。自動では選ばず、学習者が選んだときだけ使う
+  const list = voices().sort((a, b) => b.localService - a.localService), keep = store.get("voice", "");
+  const first = list.find(v => v.voiceURI === keep) || list.find(v => v.localService);
+  $("voice").replaceChildren(...(first ? [] : [new Option(list.length ? "声を選ぶ" : "声がありません", "")]),
+    ...list.map(v => new Option((v.localService ? "" : "【通信】") + v.name, v.voiceURI)));
+  $("voice").value = first ? first.voiceURI : "";
+  $("play").disabled = $("playall").disabled = !first;
+  speakSaid(first ? "" : list.length ? "この端末だけで読める声がありません。【通信】の声を選ぶと使えますが、英文が声の提供元へ送られます"
+    : "このブラウザには、" + D.langName + "の声が見つかりません。別のブラウザで開くか、端末に" + D.langName + "の音声を追加してください");
+}
+function cut(para){
+  let list = window.Intl && Intl.Segmenter ? [...new Intl.Segmenter(D.lang, {granularity: "sentence"}).segment(para)].map(s => s.segment) : para.match(/[^.!?]+(?:[.!?]+["'”’)]*\s*|$)/g) || [para];
+  // 通信する声は、長い文の途中で止まることがあるので、読点でも区切る
+  const long = s => !voiceNow()?.localService && s.length > 120 * Math.min(1, $("rate").value);
+  return list.flatMap(s => (long(s) ? s.split(/(?<=[,;:])\s+/) : [s]).map((x, i, a) => ({s: x, end: i === a.length - 1})));
+}
+function hush(note = ""){
+  talk.mode = ""; talk.run++; talk.parts.forEach(p => p.spans.forEach(s => s.classList.remove("now")));
+  if (speech) speech.cancel();
+  $("play").textContent = "▶ 読み上げ"; $("playall").textContent = "▶▶ 連続再生"; speakSaid(note);
+}
+function start(mode, left = pool.length){
+  hush();
+  if (!voiceNow() || !D.texts[at]) return;
+  // 音は、ボタンを押したときに用意しないと鳴らないブラウザがある
+  try { audio ||= new AudioContext(); audio.resume(); } catch {}
+  talk.mode = mode; talk.left = left; talk.parts = [];
+  $(mode === "all" ? "playall" : "play").textContent = "■ 止める";
+  if (mode === "all") speakSaid("#" + D.texts[at].id + " を再生中。最後まで行ったら #" + D.texts[pool[0]].id + " に戻り、ひと回り（" + pool.length + " 本）で終わります");
+  const spans = [...$("text").querySelectorAll(".w")]; let n = 0;
+  for (const para of D.texts[at].text.split(/\n\s*\n/)) for (const {s, end} of cut(para)) {
+    const c = (s.match(/\p{L}+(?:['’]\p{L}+)*/gu) || []).length;
+    if (/[\p{L}\p{N}]/u.test(s)) talk.parts.push({text: s.trim(), end, spans: spans.slice(n, n + c)});
+    n += c;
+  }
+  say(0);
+}
+function say(k){
+  const run = ++talk.run, part = talk.parts[k], mine = f => e => { if (run === talk.run) f(e); };
+  talk.k = k;
+  talk.parts.forEach(p => p.spans.forEach(s => s.classList.toggle("now", p === part)));
+  if (!part) {
+    if (talk.mode !== "all" || talk.left <= 1) return hush();
+    const left = talk.left - 1;
+    if ($("bell").value) setTimeout(mine(() => bell()), (Number($("gap").value) + LESSON_GAP - 2) * 1000);  // 次が始まる2秒前
+    setTimeout(mine(() => { show(after()); start("all", left); }), (Number($("gap").value) + LESSON_GAP) * 1000);
+    return;
+  }
+  const u = talk.u = new SpeechSynthesisUtterance(part.text);  // 変数に残さないと、途中で消えて止まるブラウザがある
+  u.voice = voiceNow(); u.lang = u.voice.lang; u.rate = Number($("rate").value); u.volume = loud();
+  // 文の終わりで間をあける。意味を取る時間になるよう、線は読み終えた文に残しておく
+  u.onend = mine(() => {
+    const gap = $("gap").value * 1000;
+    if (!part.end || !talk.parts[k + 1] || !gap) return say(k + 1);
+    setTimeout(mine(() => say(k + 1)), gap);
+  });
+  u.onerror = mine(() => hush("読み上げが止まりました。もう一度押すか、別の声を選んでください"));
+  speech.speak(u);
+}
+const resay = () => { if (!talk.mode) return; const left = talk.left, k = talk.k; if (talk.parts[k]) { talk.run++; speech.cancel(); say(k); } else start(talk.mode, left); };
+$("play").onclick = () => talk.mode === "one" ? hush() : start("one");
+$("playall").onclick = () => talk.mode === "all" ? hush() : start("all");
+$("rate").value = store.get("rate", "0.8");
+$("rate").onchange = () => { store.set("rate", $("rate").value); resay(); };
+const drawVol = () => { $("volnow").textContent = $("vol").value + "%"; };
+$("vol").value = store.get("vol", "100"); drawVol();
+$("vol").oninput = drawVol;
+$("vol").onchange = () => { store.set("vol", $("vol").value); resay(); };
+$("gap").value = store.get("gap", "2");
+$("gap").onchange = () => store.set("gap", $("gap").value);
+$("bell").value = store.get("bell", "on");
+$("bell").onchange = () => { store.set("bell", $("bell").value); if ($("bell").value) { try { audio ||= new AudioContext(); audio.resume(); } catch {} bell(); } };
+$("voice").onchange = () => { const v = $("voice").value; store.set("voice", v); if (!talk.mode) drawVoices(); else resay(); };
+if (speech) speech.onvoiceschanged = () => { if (!talk.mode) drawVoices(); };
+addEventListener("pagehide", () => hush());
+drawVoices();
+
 // 一覧
-$("textlist").append(...D.texts.map((t, i) => ({t, i})).reverse().map(({t, i}) => {
+const drawTexts = () => $("textlist").replaceChildren(...[...pool].reverse().map(i => {
+  const t = D.texts[i];
   const li = el("li"), b = el("button"), e = el("div", "en", t.text.length > 90 ? t.text.slice(0, 90) + "…" : t.text); e.lang = "en";
   b.append(el("b", "", "#" + t.id + "　" + t.title), el("div", "small", t.read ? "読了 " + t.read : "未読"), e);
-  b.onclick = () => { show(i); tab("read"); scrollTo(0, 0); };
+  b.onclick = () => { go(i); tab("read"); scrollTo(0, 0); };
   li.append(b); return li;
 }));
+$("series").append(new Option("すべて（" + D.texts.length + "）", ""), ...seriesAll.map(s => new Option(s + "（" + D.texts.filter(t => seriesOf(t) === s).length + "）", s)));
+$("series").onchange = () => {
+  const s = $("series").value;
+  pool = D.texts.map((_, i) => i).filter(i => !s || seriesOf(D.texts[i]) === s);
+  drawTexts();
+  // 今の英文がシリーズに無ければ、未読の英文か、シリーズの最初へ移る
+  go(pool.includes(at) ? at : pool.find(i => !D.texts[i].read) ?? pool[0]);
+};
+drawTexts();
 const drawWords = () => {
   const q = $("q").value.trim().toLowerCase(), hit = D.words.filter(w => w.forms.concat(w.lemma).some(f => f.includes(q)));
   const multi = hit.filter(w => w.lemma.includes(" ")).length;
