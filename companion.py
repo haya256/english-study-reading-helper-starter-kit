@@ -5,7 +5,9 @@
 """
 import argparse
 import json
+import os
 import re
+import subprocess
 import sys
 from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
@@ -316,10 +318,37 @@ def parse_mark(s, kind):
     return {"form": phrase_name(form) if " " in form else form, "kind": kind, "note": note.strip()}
 
 
+def check_remote(folder):
+    """学習記録を git で持ち歩くとき、手元が古いまま追加して番号がぶつかるのを防ぐ。"""
+    records = str(folder.absolute() / "texts")
+    while not folder.exists():
+        folder = folder.parent
+
+    def git(*args, timeout=10):
+        try:
+            r = subprocess.run(["git", "-C", str(folder), *args], capture_output=True, text=True, timeout=timeout,
+                               stdin=subprocess.DEVNULL, env={**os.environ, "GIT_TERMINAL_PROMPT": "0"})
+        except (OSError, subprocess.TimeoutExpired):
+            return None
+        return r.stdout.strip() if r.returncode == 0 else None
+
+    # git で管理していない・記録を git に入れていない・送り先が無いなら、ぶつからない
+    if git("rev-parse", "--git-dir") is None or git("check-ignore", records + "/0001.json") is not None or not git("remote"):
+        return
+    if git("fetch", "--quiet", timeout=20) is None:
+        print("注意: GitHub の記録が新しいかどうか、確かめられませんでした")
+    behind = git("rev-list", "--count", "HEAD..@{upstream}")
+    if behind and behind != "0":
+        sys.exit("GitHub のほうに新しい記録があります。追加せずに止めました。先に git pull --ff-only をしてください")
+    if git("log", "--oneline", "--remotes", "--not", "HEAD", "--", records):
+        print("注意: 手元に無い記録が、GitHub の別のブランチにあるかもしれません（git log --remotes --not HEAD で見る）")
+
+
 def cmd_add(st, a):
     text = (sys.stdin.read() if a.text == "-" else a.text).strip()
     if not text:
         sys.exit("英文が空です")
+    check_remote(st.dir)
     for s in a.lemma:
         form, _, base = s.partition("=")
         if not base:

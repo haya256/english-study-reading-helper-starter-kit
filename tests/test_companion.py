@@ -1,3 +1,4 @@
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -204,6 +205,65 @@ class T(unittest.TestCase):
         st.save_text(st.texts[0])
         self.run_("done", "1", "--redo", "--unknown", "gap")
         self.assertEqual(c.Store("en", self.d).texts[0]["read"], "2026-01-01")
+
+
+class Remote(unittest.TestCase):
+    """手元 (here) と外出先 (away) が、同じリモートを使う。"""
+
+    def git(self, where, *args):
+        subprocess.run(["git", "-C", str(self.tmp / where), "-c", "user.name=t", "-c", "user.email=t@example.com",
+                        "-c", "commit.gpgsign=false", "-c", "core.hooksPath=/dev/null", *args], check=True, capture_output=True)
+
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.tmp = Path(tmp.name)
+        self.git(".", "init", "-q", "--bare", "-b", "main", "hub")
+        self.git(".", "clone", "-q", "hub", "here")
+        self.git("here", "checkout", "-q", "-B", "main")
+        self.add("here")
+        self.save("here", "main")
+        self.git("here", "branch", "-q", "--set-upstream-to=origin/main")
+        self.git(".", "clone", "-q", "hub", "away")
+
+    def add(self, where):
+        with redirect_stdout(StringIO()) as o:
+            c.main(["--data", str(self.tmp / where / "data"), "add", "Mind the gap.", "--title", "t", "--source", "s"])
+        return o.getvalue()
+
+    def save(self, where, branch):
+        self.git(where, "add", "-A")
+        self.git(where, "commit", "-q", "-m", "x")
+        self.git(where, "push", "-q", "origin", "HEAD:" + branch)
+
+    def count(self):
+        return len(list((self.tmp / "here/data/en/texts").iterdir()))
+
+    def test_add_stops_when_behind(self):
+        self.add("away")
+        self.save("away", "main")
+        with self.assertRaises(SystemExit):
+            self.add("here")
+        self.assertEqual(self.count(), 1)  # 止めたときは、何も書かない
+        self.git("here", "pull", "-q", "--ff-only")
+        self.assertIn("#3", self.add("here"))
+
+    def test_add_warns_about_other_branch(self):
+        self.assertNotIn("注意", self.add("away"))
+        self.save("away", "trip")
+        self.assertIn("別のブランチ", self.add("here"))
+
+    def test_add_goes_on_when_offline(self):
+        (self.tmp / "hub").rename(self.tmp / "gone")
+        self.assertIn("確かめられません", self.add("here"))
+        self.assertEqual(self.count(), 2)
+
+    def test_ignored_records_are_not_checked(self):
+        self.add("away")
+        self.save("away", "main")
+        (self.tmp / "here/.gitignore").write_text("other/\n", encoding="utf-8")
+        with redirect_stdout(StringIO()):
+            c.main(["--data", str(self.tmp / "here/other"), "add", "Mind the gap.", "--title", "t", "--source", "s"])
 
 
 if __name__ == "__main__":
