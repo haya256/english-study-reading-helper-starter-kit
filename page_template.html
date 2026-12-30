@@ -103,7 +103,7 @@ input[type=search]{font:inherit;color:var(--ink);background:var(--card);border:1
     <div class="text" id="text" lang="en"></div>
     <div class="under"><span id="hint"></span><span class="size"><button id="minus" aria-label="文字を小さく">A−</button><button id="plus" aria-label="文字を大きく">A＋</button></span></div>
     <div class="speak">
-      <button class="plain" id="play">▶ 読み上げ</button><button class="plain" id="playall">▶▶ 連続再生</button>
+      <button class="plain" id="play">▶ 読み上げ</button><button class="plain" id="repeat">🔁 リピート</button><button class="plain" id="playall">▶▶ 連続再生</button>
       <select id="rate" aria-label="読み上げの速さ"><option value="0.3">0.3倍</option><option value="0.4">0.4倍</option><option value="0.5">0.5倍</option><option value="0.6">0.6倍</option><option value="0.7">0.7倍</option><option value="0.8">0.8倍</option><option value="0.9">0.9倍</option><option value="1">1倍（ふつう）</option><option value="1.2">1.2倍</option></select>
       <select id="gap" aria-label="文と文の間"><option value="0">間 0秒</option><option value="1">間 1秒</option><option value="2">間 2秒</option><option value="3">間 3秒</option><option value="4">間 4秒</option><option value="5">間 5秒</option><option value="7">間 7秒</option><option value="10">間 10秒</option></select>
       <select id="bell" aria-label="英文と英文の間に鳴らす音"><option value="on">音 あり</option><option value="">音 なし</option></select>
@@ -276,8 +276,8 @@ function compose(){
   $("said").textContent = "";
 }
 $("gist").oninput = compose;
-// 英文を選び直す。連続再生中なら、選んだ英文から続ける
-const go = i => { const all = talk.mode === "all"; hush(); show(i); if (all) start("all"); };
+// 英文を選び直す。連続再生・リピートの途中なら、選んだ英文で続ける
+const go = i => { const mode = talk.mode; hush(); show(i); if (mode === "all" || mode === "repeat") start(mode); };
 $("prev").onclick = () => go(pool[pool.indexOf(at) - 1]);
 $("next").onclick = () => go(after());
 async function copyText(box){
@@ -294,6 +294,7 @@ $("minus").onclick = () => size(-2); $("plus").onclick = () => size(2); size(0);
 
 // 読み上げ。ブラウザの機能を使い、1文ずつ読んで、読んでいる文に線を引く
 const speech = window.speechSynthesis, talk = {mode: "", run: 0, k: 0, left: 0, parts: [], u: null};
+const PLAY = {one: ["play", "▶ 読み上げ"], repeat: ["repeat", "🔁 リピート"], all: ["playall", "▶▶ 連続再生"]};
 const LESSON_GAP = 3;  // 次の英文に移るときは、文と文の間より、この秒数だけ長くあける
 const speakSaid = t => { $("speaksaid").textContent = t; };
 // 英文と英文の間に鳴らす「ポーン」。音のファイルは使わず、その場で作る
@@ -317,7 +318,7 @@ function drawVoices(){
   $("voice").replaceChildren(...(first ? [] : [new Option(list.length ? "声を選ぶ" : "声がありません", "")]),
     ...list.map(v => new Option((v.localService ? "" : "【通信】") + v.name, v.voiceURI)));
   $("voice").value = first ? first.voiceURI : "";
-  $("play").disabled = $("playall").disabled = !first;
+  for (const [id] of Object.values(PLAY)) $(id).disabled = !first;
   speakSaid(first ? "" : list.length ? "この端末だけで読める声がありません。【通信】の声を選ぶと使えますが、英文が声の提供元へ送られます"
     : "このブラウザには、" + D.langName + "の声が見つかりません。別のブラウザで開くか、端末に" + D.langName + "の音声を追加してください");
 }
@@ -330,7 +331,8 @@ function cut(para){
 function hush(note = ""){
   talk.mode = ""; talk.run++; talk.parts.forEach(p => p.spans.forEach(s => s.classList.remove("now")));
   if (speech) speech.cancel();
-  $("play").textContent = "▶ 読み上げ"; $("playall").textContent = "▶▶ 連続再生"; speakSaid(note);
+  for (const [id, label] of Object.values(PLAY)) $(id).textContent = label;
+  speakSaid(note);
 }
 function start(mode, left = pool.length){
   hush();
@@ -338,7 +340,8 @@ function start(mode, left = pool.length){
   // 音は、ボタンを押したときに用意しないと鳴らないブラウザがある
   try { audio ||= new AudioContext(); audio.resume(); } catch {}
   talk.mode = mode; talk.left = left; talk.parts = [];
-  $(mode === "all" ? "playall" : "play").textContent = "■ 止める";
+  $(PLAY[mode][0]).textContent = "■ 止める";
+  if (mode === "repeat") speakSaid("#" + D.texts[at].id + " を、止めるまで繰り返します");
   if (mode === "all") speakSaid("#" + D.texts[at].id + " を再生中。最後まで行ったら #" + D.texts[pool[0]].id + " に戻り、ひと回り（" + pool.length + " 本）で終わります");
   const spans = [...$("text").querySelectorAll(".w")]; let n = 0;
   for (const para of D.texts[at].text.split(/\n\s*\n/)) for (const {s, end} of cut(para)) {
@@ -353,10 +356,10 @@ function say(k){
   talk.k = k;
   talk.parts.forEach(p => p.spans.forEach(s => s.classList.toggle("now", p === part)));
   if (!part) {
-    if (talk.mode !== "all" || talk.left <= 1) return hush();
-    const left = talk.left - 1;
+    const again = talk.mode === "repeat", left = talk.left - 1;
+    if (!again && (talk.mode !== "all" || left < 1)) return hush();
     if ($("bell").value) setTimeout(mine(() => bell()), (Number($("gap").value) + LESSON_GAP - 2) * 1000);  // 次が始まる2秒前
-    setTimeout(mine(() => { show(after()); start("all", left); }), (Number($("gap").value) + LESSON_GAP) * 1000);
+    setTimeout(mine(() => { if (again) start("repeat"); else { show(after()); start("all", left); } }), (Number($("gap").value) + LESSON_GAP) * 1000);
     return;
   }
   const u = talk.u = new SpeechSynthesisUtterance(part.text);  // 変数に残さないと、途中で消えて止まるブラウザがある
@@ -371,8 +374,7 @@ function say(k){
   speech.speak(u);
 }
 const resay = () => { if (!talk.mode) return; const left = talk.left, k = talk.k; if (talk.parts[k]) { talk.run++; speech.cancel(); say(k); } else start(talk.mode, left); };
-$("play").onclick = () => talk.mode === "one" ? hush() : start("one");
-$("playall").onclick = () => talk.mode === "all" ? hush() : start("all");
+for (const [mode, [id]] of Object.entries(PLAY)) $(id).onclick = () => talk.mode === mode ? hush() : start(mode);
 $("rate").value = store.get("rate", "0.8");
 $("rate").onchange = () => { store.set("rate", $("rate").value); resay(); };
 const drawVol = () => { $("volnow").textContent = $("vol").value + "%"; };
